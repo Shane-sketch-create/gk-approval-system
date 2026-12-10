@@ -43,7 +43,7 @@ input[type=radio],input[type=checkbox]{flex:0 0 auto;accent-color:var(--accent);
 }
 </style></head><body>
 <section id="bootView" class="login" role="status"><div class="brand"><span class="logo">GK</span><small>GK APPROVAL SYSTEM</small></div><p style="margin-top:18px">載入系統中…</p></section><section id="loginView" class="login" hidden><div class="brand"><span class="logo">GK</span><small>GK FITNESS / V1.1</small></div><h1 style="margin-top:20px">行政申請暨簽核管理系統</h1><p class="muted">請使用公司已授權的 Google 帳號。</p><button class="primary" id="login" disabled>使用 Google 帳號登入</button><button id="loginLogout" hidden>登出</button><p id="externalLogin" hidden>請在 App 選單選擇「以外部瀏覽器開啟」，或複製完整入口至 Safari／Chrome。<br><a href="https://shane-sketch-create.github.io/gk-approval-system/index.html">開啟 GK 登入入口</a></p><div class="status" id="loginStatus" role="status">正在初始化…</div><small>限授權主管使用，請妥善保護申請資料及個人簽名。</small></section>
-<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館／行銷會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden>處理中…</div>
+<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1.1</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館／行銷會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden>處理中…</div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,reauthenticateWithPopup,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -377,9 +377,28 @@ async function renderBrowserPdf(s, load) {
         doc.registerFontkit(fontkit);
         const font = await doc.embedFont(fontBytes, { subset: false });
         const supported = new Set(font.getCharacterSet());
-        const checked = (v) => { const text = str(v).replace(/\r\n?/g, '\n').replace(/\t/g, '    '); for (const c of text)
-            if (c !== '\n' && !supported.has(c.codePointAt(0)))
-                throw Error('PDF字型不支援字元：' + c); return text; };
+        // V1.1.1: normalize unsupported decorative symbols for PDF rendering only.
+        // Preserve supported glyphs and fail on unknown characters rather than losing signed content.
+        const pdfSymbolFallback = new Map(Object.entries({
+            '➤':'-', '➢':'-', '➣':'-', '➥':'->', '➔':'->', '➜':'->', '➝':'->', '➞':'->', '➡':'->',
+            '→':'->', '←':'<-', '↔':'<->', '↑':'[UP]', '↓':'[DOWN]',
+            '•':'-', '●':'-', '◦':'-', '▪':'-', '▫':'-', '‣':'-', '⁃':'-', '▶':'-', '►':'-', '▸':'-',
+            '✓':'[V]', '✔':'[V]', '☑':'[V]', '✅':'[V]', '✗':'[X]', '✘':'[X]', '❌':'[X]', '☐':'[ ]',
+            '–':'-', '—':'-', '−':'-', '…':'...', '“':'"', '”':'"', '‘':"'", '’':"'"
+        }));
+        const checked = (v) => {
+            const text = str(v).replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
+            let out = '';
+            for (const c of text) {
+                if (c === '\n' || supported.has(c.codePointAt(0))) { out += c; continue; }
+                const replacement = pdfSymbolFallback.get(c);
+                if (replacement !== undefined && [...replacement].every(ch => supported.has(ch.codePointAt(0)))) {
+                    out += replacement; continue;
+                }
+                throw Error('PDF字型不支援字元：' + c + '（U+' + c.codePointAt(0).toString(16).toUpperCase() + '）');
+            }
+            return out;
+        };
         let pg = doc.addPage([W, H]);
         const grey = rgb(.94, .94, .94), black = rgb(0, 0, 0), red = rgb(.8, 0, 0);
         // Fill and a thin outline, not duplicated text. Scope graphics state to this line.
@@ -564,7 +583,7 @@ async function renderBrowserPdf(s, load) {
                 throw Error('PDF 最多100頁');
         }
         doc.setTitle(kind + '申請表 ' + displayName);
-        doc.setCreator('GK Approval System V1.1');
+        doc.setCreator('GK Approval System V1.1.1');
         const bytes = await doc.save();
         if (bytes.length > 20000000)
             throw Error('輸出文件超過20MB');
