@@ -43,7 +43,7 @@ input[type=radio],input[type=checkbox]{flex:0 0 auto;accent-color:var(--accent);
 }
 </style></head><body>
 <section id="bootView" class="login" role="status"><div class="brand"><span class="logo">GK</span><small>GK APPROVAL SYSTEM</small></div><p style="margin-top:18px">載入系統中…</p></section><section id="loginView" class="login" hidden><div class="brand"><span class="logo">GK</span><small>GK FITNESS / V1.1</small></div><h1 style="margin-top:20px">行政申請暨簽核管理系統</h1><p class="muted">請使用公司已授權的 Google 帳號。</p><button class="primary" id="login" disabled>使用 Google 帳號登入</button><button id="loginLogout" hidden>登出</button><p id="externalLogin" hidden>請在 App 選單選擇「以外部瀏覽器開啟」，或複製完整入口至 Safari／Chrome。<br><a href="https://shane-sketch-create.github.io/gk-approval-system/index.html">開啟 GK 登入入口</a></p><div class="status" id="loginStatus" role="status">正在初始化…</div><small>限授權主管使用，請妥善保護申請資料及個人簽名。</small></section>
-<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1.3</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館／行銷會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1.3｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden>處理中…</div>
+<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1（Build 1.1.4）</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館／行銷會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1（Build 1.1.4）｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden>處理中…</div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,reauthenticateWithPopup,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -85,8 +85,8 @@ async function openFile(url){return downloadFile({url},'GK.pdf');}
 async function previewFile(data,name,mime){const blob=await getBlob(data);const box=fileDialog(name);const url=objectUrl(blob);if(/^image\/(png|jpeg)$/.test(mime||blob.type)){const img=document.createElement('img');img.src=url;img.alt=name;img.style.width='100%';box.append(img);const b=document.createElement('button');b.textContent='放大／縮小';b.onclick=()=>{img.style.width=img.style.width==='100%'?'200%':'100%';};box.prepend(b);}const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='開啟完整檔案（可放大、多頁瀏覽）';a.className='download-link';box.prepend(a);if((mime||blob.type)==='application/pdf'&&!mobileSafari()){const frame=document.createElement('iframe');frame.src=url;frame.title=name;box.append(frame);}}
 
 let me=null,home=null,page='home',epoch=0,busy=false,detail=null,editor=null,accounts=[],formDirty=false;
-// V1.1.3: session-memory-only home cache. Never persist application data to disk.
-const HOME_CACHE_MS=30000;
+// Build 1.1.4: session-memory-only home cache. Never persist application data to disk.
+const HOME_CACHE_MS=120000;
 let homeFetchedAt=0,homeDirty=true,homeMetaDirty=true,homeRevision=0;
 const homeReadActions=new Set(['me','home','users','delegations','detail','attachment_get','pdf_get','signature_preview','submit_check','version_attachment','cleanup_list','cleanup_preview','storage_usage','orphans','user_impact']);
 function invalidateHome(metadata=false){homeDirty=true;homeRevision++;if(metadata)homeMetaDirty=true;}
@@ -376,6 +376,45 @@ async function generateAndSeal(r){
  if(downloadError&&auth.currentUser===actor)notify(sealedMessage+'，但下載未完成；請使用下載 PDF 重試。'+downloadError.message,true);
 }
 
+// Compact the verified TrueType font without renumbering glyphs. Keep the default
+// outlines and original metrics; remove variable-axis tables and unused outlines.
+function compactPdfTrueType(bytes, usedIds){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength), fail=()=>{throw Error('PDF 字型子集結構驗證失敗，未封存文件');};
+ if(v.getUint32(0)!==0x00010000)fail();
+ const tables=new Map();
+ for(let i=0,n=v.getUint16(4);i<n;i++){const p=12+i*16;if(p+16>bytes.length)fail();const tag=String.fromCharCode(...bytes.subarray(p,p+4)),off=v.getUint32(p+8),len=v.getUint32(p+12);if(off+len>bytes.length||tables.has(tag))fail();tables.set(tag,bytes.subarray(off,off+len));}
+ const required=['head','hhea','maxp','hmtx','cmap','name','OS/2','post','loca','glyf'];for(const t of required)if(!tables.has(t))fail();
+ const dv=b=>new DataView(b.buffer,b.byteOffset,b.byteLength),head=tables.get('head').slice(),hv=dv(head),count=dv(tables.get('maxp')).getUint16(4),loc=dv(tables.get('loca')),glyf=tables.get('glyf'),fmt=hv.getInt16(50);
+ if(!count||![0,1].includes(fmt)||loc.byteLength<(count+1)*(fmt?4:2))fail();
+ const offsets=Array.from({length:count+1},(_,i)=>fmt?loc.getUint32(i*4):loc.getUint16(i*2)*2);
+ for(let i=0;i<count;i++)if(offsets[i]>offsets[i+1]||offsets[i+1]>glyf.length)fail();
+ const keep=new Set(), stack=[0,...usedIds];
+ while(stack.length){const id=stack.pop();if(!Number.isInteger(id)||id<0||id>=count)fail();if(keep.has(id))continue;keep.add(id);const start=offsets[id],end=offsets[id+1];if(end===start)continue;if(end-start<10)fail();const g=dv(glyf.subarray(start,end));if(g.getInt16(0)>=0)continue;let p=10,flags;do{if(p+4>g.byteLength)fail();flags=g.getUint16(p);stack.push(g.getUint16(p+2));p+=4+(flags&1?4:2)+(flags&8?2:flags&64?4:flags&128?8:0);if(p>g.byteLength)fail();}while(flags&32);}
+ if(keep.size<2)fail();
+ const align=n=>Math.ceil(n/4)*4;let size=0;
+ for(const id of keep)size+=align(offsets[id+1]-offsets[id]);
+ const newGlyf=new Uint8Array(size),newLoca=new Uint8Array((count+1)*4),lv=dv(newLoca);let pos=0;
+ for(let id=0;id<count;id++){lv.setUint32(id*4,pos);if(keep.has(id)){const g=glyf.subarray(offsets[id],offsets[id+1]);newGlyf.set(g,pos);pos+=align(g.length);}}lv.setUint32(count*4,pos);if(pos!==size)fail();
+ hv.setUint32(8,0);hv.setInt16(50,1);
+ const selected=new Map();for(const tag of [...required,'cvt ','fpgm','prep','gasp','vhea','vmtx'])if(tables.has(tag))selected.set(tag,tables.get(tag));
+ selected.set('head',head);selected.set('loca',newLoca);selected.set('glyf',newGlyf);
+ const tags=[...selected.keys()].sort(),n=tags.length,base=12+16*n;
+ const out=new Uint8Array(base+tags.reduce((s,t)=>s+align(selected.get(t).length),0)),o=dv(out);
+ const sum=b=>{let s=0;for(let i=0;i<b.length;i+=4)s=(s+(((b[i]||0)*0x1000000)+((b[i+1]||0)<<16)+((b[i+2]||0)<<8)+(b[i+3]||0)))>>>0;return s;};
+ o.setUint32(0,0x00010000);o.setUint16(4,n);const power=2**Math.floor(Math.log2(n));o.setUint16(6,power*16);o.setUint16(8,Math.log2(power));o.setUint16(10,n*16-power*16);
+ let off=base,headOff=0;tags.forEach((tag,i)=>{const b=selected.get(tag),p=12+i*16;for(let j=0;j<4;j++)out[p+j]=tag.charCodeAt(j);o.setUint32(p+4,sum(b));o.setUint32(p+8,off);o.setUint32(p+12,b.length);out.set(b,off);if(tag==='head')headOff=off;off+=align(b.length);});
+ o.setUint32(headOff+8,(0xB1B0AFBA-sum(out))>>>0);if(sum(out)!==0xB1B0AFBA||out.length>=bytes.length)fail();return out;
+}
+function installCompactPdfFont(font,bytes){
+ const embedder=font.embedder,used=new Set(),original=font.encodeText.bind(font);
+ // pdf-lib 1.17.1 full TrueType embedder uses Identity-H and original GIDs.
+ if(!embedder||embedder.fontData!==bytes||typeof embedder.serializeFont!=='function'||typeof embedder.isCFF!=='function'||embedder.isCFF())throw Error('PDF 元件不支援安全字型子集化，未封存文件');
+ font.encodeText=text=>{const encoded=original(text),hex=encoded.asString();if(!/^(?:[0-9a-fA-F]{4})*$/.test(hex))throw Error('PDF 字型編碼異常');for(let i=0;i<hex.length;i+=4)used.add(parseInt(hex.slice(i,i+4),16));return encoded;};
+ let packed=0;
+ embedder.serializeFont=async()=>{const subset=compactPdfTrueType(bytes,used);packed=subset.length;return subset;};
+ return ()=>{if(!packed||packed>=bytes.length)throw Error('PDF 字型壓縮未生效，未封存文件');return packed;};
+}
+
 async function renderBrowserPdf(s, load) {
     const W = 595.28, H = 841.89;
     const companies = ['成吉思汗健身館有限公司', '鐵木真健身館有限公司', '重生健身館股份有限公司', '可汗健身館有限公司', '鐵騎健身館有限公司', '征服者健身館有限公司', '誠萬成俱樂部有限公司', '惡名昭彰股份有限公司'];
@@ -394,6 +433,7 @@ async function renderBrowserPdf(s, load) {
         const doc = await PDFDocument.create();
         doc.registerFontkit(fontkit);
         const font = await doc.embedFont(fontBytes, { subset: false });
+        const verifyCompact = installCompactPdfFont(font,fontBytes);
         const supported = new Set(font.getCharacterSet());
         // V1.1.1: normalize unsupported decorative symbols for PDF rendering only.
         // Preserve supported glyphs and fail on unknown characters rather than losing signed content.
@@ -601,8 +641,9 @@ async function renderBrowserPdf(s, load) {
                 throw Error('PDF 最多100頁');
         }
         doc.setTitle(kind + '申請表 ' + displayName);
-        doc.setCreator('GK Approval System V1.1.3');
+        doc.setCreator('GK Approval System V1.1 (Build 1.1.4)');
         const bytes = await doc.save();
+        verifyCompact();
         if (bytes.length > 20000000)
             throw Error('輸出文件超過20MB');
         return bytes;
