@@ -44,7 +44,7 @@ input[type=radio],input[type=checkbox]{flex:0 0 auto;accent-color:var(--accent);
 .busy-panel{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;max-width:90%;text-align:center;box-shadow:0 6px 25px #17243a20}.busy-panel small{display:block;font-weight:400;font-size:13px;margin-top:8px}
 </style></head><body>
 <section id="bootView" class="login" role="status"><div class="brand"><span class="logo">GK</span><small>GK APPROVAL SYSTEM</small></div><p style="margin-top:18px">載入系統中…</p></section><section id="loginView" class="login" hidden><div class="brand"><span class="logo">GK</span><small>GK FITNESS / V1.1</small></div><h1 style="margin-top:20px">行政申請暨簽核管理系統</h1><p class="muted">請使用公司已授權的 Google 帳號。</p><button class="primary" id="login" disabled>使用 Google 帳號登入</button><button id="loginLogout" hidden>登出</button><p id="externalLogin" hidden>請在 App 選單選擇「以外部瀏覽器開啟」，或複製完整入口至 Safari／Chrome。<br><a href="https://shane-sketch-create.github.io/gk-approval-system/index.html">開啟 GK 登入入口</a></p><div class="status" id="loginStatus" role="status">正在初始化…</div><small>限授權主管使用，請妥善保護申請資料及個人簽名。</small></section>
-<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1（Build 1.1.9.2）</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1（Build 1.1.9.2）｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden role="status" aria-live="polite"><div class="busy-panel"><strong id="busyText">處理中…</strong><small id="busyHint">請勿重複操作或關閉頁面</small></div></div>
+<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1（Build 1.1.9.3）</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1（Build 1.1.9.3）｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden role="status" aria-live="polite"><div class="busy-panel"><strong id="busyText">處理中…</strong><small id="busyHint">請勿重複操作或關閉頁面</small></div></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,reauthenticateWithPopup,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -674,10 +674,10 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
         cell(12, y, 571, 24, '審（簽）核欄', 13);
         y += 24;
         const sw = expense ? [208, 72, 78, 132, 81] : [74, 141, 143, 144, 69];
-        const sl = ['執行長', '人資部', '經理', isMarketing(a.submitter_role)?'館別會簽':'店長', '申請人'];
+        const sl = ['執行長', '人資部', '經理', '店長', '申請人'];
         let x = 12;
         const bs = s.branch_signatures || [];
-        // Draw boxes first, then signatures. Reserve up to four rows in the existing column;
+        // Draw boxes first, then signatures. Keep signatures in the existing column;
         // overflow below its border is allowed, but never cross the page footer or adjacent columns.
         for (let i = 0; i < 5; i++) {
             cell(x, y, sw[i], 24, sl[i]);
@@ -687,25 +687,17 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
         const mx = 12 + sw[0] + sw[1], bx = mx + sw[2], ax = bx + sw[3];
         for (let j = 0; j < 2; j++)
             await picture(signatures[j].path, mx + 4, y + 26 + j * 29, sw[2] - 8, 26);
-        const marketingContinuation=isMarketing(a.submitter_role)&&bs.length>4;
-        const cols = bs.length > 2 ? 2 : 1, rows = Math.ceil(bs.length / cols), rowH = Math.min(28, (H - y - 44) / Math.max(rows, 1)), bw = (sw[3] - 8) / cols;
-        if(marketingContinuation)draw(bx,y+24,sw[3],60,'各館簽名見續頁',11);
-        else for (let j = 0; j < bs.length; j++)
-            await picture(bs[j].path, bx + 4 + (j % cols) * bw, y + 26 + Math.floor(j / cols) * rowH, bw - 2, rowH - 2);
-        await picture(a.applicant_signature_path, ax + 4, y + 28, sw[4] - 8, 50);
-        if(marketingContinuation){
-            for(let start=0;start<bs.length;start+=7){
-                pg=doc.addPage([W,H]);
-                draw(12,14,571,40,'館別會簽簽名'+(start?'（續）':''),20);
-                draw(12,55,571,22,a.application_no,10,'left');
-                for(const [i,sig] of bs.slice(start,start+7).entries()){
-                    const yy=85+i*100;
-                    cell(12,yy,355,90,str(sig.branch)+'／'+str(sig.name),13,false,'left');
-                    cell(367,yy,216,90,'',10,false);
-                    await picture(sig.path,377,yy+10,196,70);
-                }
-            }
+        // Keep every branch signature on the first page in the store-manager column.
+        // Preserve snapshot order and image aspect ratio; allow overflow below the box only.
+        const cols = bs.length > 2 ? 2 : 1;
+        const rows = Math.ceil(bs.length / cols);
+        const bw = (sw[3] - 8) / cols;
+        const rowH = Math.min(28, (H - 12 - (y + 26)) / Math.max(rows, 1));
+        for (let j = 0; j < bs.length; j++) {
+            const gap = Math.min(2, rowH / 8);
+            await picture(bs[j].path, bx + 4 + (j % cols) * bw, y + 26 + Math.floor(j / cols) * rowH, bw - 2, rowH - gap);
         }
+        await picture(a.applicant_signature_path, ax + 4, y + 28, sw[4] - 8, 50);
         if (items.length > 4)
             continuation.push({ label: '其餘請購明細', text: items.slice(4).map((it, i) => `${i + 5}. ${it.item_name}\n${it.quantity} ${str(it.unit)} × ${fmt(it.unit_price)} = ${fmt(it.amount)}\n備註：${str(it.notes)}`).join('\n\n') });
         for (const block of continuation) {
@@ -744,7 +736,7 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
                 throw Error('PDF 最多100頁');
         }
         doc.setTitle(kind + '申請表 ' + displayName);
-        doc.setCreator('GK Approval System V1.1 (Build 1.1.9)');
+        doc.setCreator('GK Approval System V1.1 (Build 1.1.9.3)');
         stage("壓縮字型及輸出 PDF…");
         await new Promise(resolve=>setTimeout(resolve,0));
         const bytes = await doc.save();
