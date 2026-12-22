@@ -44,7 +44,7 @@ input[type=radio],input[type=checkbox]{flex:0 0 auto;accent-color:var(--accent);
 .busy-panel{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;max-width:90%;text-align:center;box-shadow:0 6px 25px #17243a20}.busy-panel small{display:block;font-weight:400;font-size:13px;margin-top:8px}
 </style></head><body>
 <section id="bootView" class="login" role="status"><div class="brand"><span class="logo">GK</span><small>GK APPROVAL SYSTEM</small></div><p style="margin-top:18px">載入系統中…</p></section><section id="loginView" class="login" hidden><div class="brand"><span class="logo">GK</span><small>GK FITNESS / V1.1</small></div><h1 style="margin-top:20px">行政申請暨簽核管理系統</h1><p class="muted">請使用公司已授權的 Google 帳號。</p><button class="primary" id="login" disabled>使用 Google 帳號登入</button><button id="loginLogout" hidden>登出</button><p id="externalLogin" hidden>請在 App 選單選擇「以外部瀏覽器開啟」，或複製完整入口至 Safari／Chrome。<br><a href="https://shane-sketch-create.github.io/gk-approval-system/index.html">開啟 GK 登入入口</a></p><div class="status" id="loginStatus" role="status">正在初始化…</div><small>限授權主管使用，請妥善保護申請資料及個人簽名。</small></section>
-<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1（Build 1.1.9.4）</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1（Build 1.1.9.4）｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden role="status" aria-live="polite"><div class="busy-panel"><strong id="busyText">處理中…</strong><small id="busyHint">請勿重複操作或關閉頁面</small></div></div>
+<section id="app" hidden><header class="top"><div class="brand"><span class="logo">GK</span><div><h1>行政申請暨簽核管理系統</h1><small>GK APPROVAL SYSTEM / V1.1（Build 1.1.9.5）</small></div></div><div class="user"><span id="profile"></span><button id="logout">登出</button></div></header><div class="layout"><div class="work-nav" id="workNav"><button id="mobileMenu" aria-controls="nav" aria-expanded="false">工作選單</button><nav id="nav"><small>工作區</small><button data-page="home" class="active">營運總覽</button><button data-page="new">建立申請單</button><button data-page="list">申請紀錄／審核</button><button data-page="tracking" class="onlymanager">跨館會簽追蹤</button><small>系統管理</small><button data-page="users" class="personnel">人員帳號管理</button><button data-page="signature">個人手寫簽名</button><button data-page="delegations" class="onlymanager">經理代理授權</button><button data-page="pdf">PDF 文件中心</button><button data-page="cleanup" class="onlymanager">資料清理</button></nav></div><main><div id="flash" class="status flash" hidden role="status"></div><div id="view"></div><footer>GK Approval System V1.1（Build 1.1.9.5）｜資料由後端權限驗證管理｜限公司內部授權使用</footer></main></div></section><div id="busy" class="busy" hidden role="status" aria-live="polite"><div class="busy-panel"><strong id="busyText">處理中…</strong><small id="busyHint">請勿重複操作或關閉頁面</small></div></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,reauthenticateWithPopup,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -597,10 +597,26 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
         cell(416, 97, 167, 27, '職位：' + str(a.position));
         cell(12, 132, 180, 55, kind + '申請', 15);
         cell(192, 132, 391, 55, a.title, 15);
-        const ch = expense ? 176 : (s.branch_signatures?.length > 2 ? 305 : 355);
+        let ch = expense ? 176 : (s.branch_signatures?.length > 2 ? 305 : 355);
         let content = str(a.content);
         if (a.application_type === 'event')
             content += '\n\n活動期間：' + date(a.event_start) + ' ～ ' + date(a.event_end) + '\n預期效益：' + str(a.expected_benefits);
+        // Reserve the item header, payment section and signature area, including multi-branch signatures.
+        let firstCount = 0, itemHeight = 24;
+        if (expense && items.length) {
+            const branchCount = s.branch_signatures?.length || 0;
+            const branchRows = branchCount > 2 ? Math.ceil(branchCount / 2) : branchCount;
+            const signatureHeight = Math.max(108, 24 + 26 + Math.min(4, branchRows) * 24);
+            const room = H - 12 - 187 - 24 - (29 + 26 + 99) - signatureHeight;
+            const minRow = 20;
+            if (items.length * minRow > room - ch) {
+                // Use only spare space in a short description. Never cause the body to spill.
+                const needed = Math.ceil(wrap(checked(content), 14, 381).length * 14 * 1.3 + 6);
+                ch = Math.min(ch, Math.max(80, needed, Math.floor(room - items.length * minRow)));
+            }
+            firstCount = Math.min(items.length, Math.floor((room - ch) / minRow));
+            itemHeight = Math.min(24, Math.floor((room - ch) / firstCount));
+        }
         // For long content, put the entire text on continuation pages rather than silently truncating.
         const continuation = [];
         if (header.length > 1)
@@ -630,24 +646,34 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
         let y = 187 + ch;
         const widths = [180, 65, 60, 65, 85, 116];
         const labels = ['請購品名', '數量', '單位', '單價', '預估金額', '備註'];
-        const row = (vals, yy, fill) => { let x = 12; for (let i = 0; i < widths.length; i++) {
-            cell(x, yy, widths[i], 24, vals[i], 10, fill);
-            x += widths[i];
-        } };
+        const row = (vals, yy, fill, height = 24) => {
+            let x = 12;
+            for (let i = 0; i < widths.length; i++) {
+                cell(x, yy, widths[i], height, vals[i], 10, fill);
+                x += widths[i];
+            }
+        };
+        const itemRow = (i, yy, height) => {
+            const it = items[i];
+            const vals = [it.item_name, it.quantity, it.unit, fmt(it.unit_price), fmt(it.amount), it.notes];
+            const safe = vals.map((v, j) => {
+                const t = checked(v);
+                if (wrap(t, 8, widths[j] - 10).length * 8 * 1.3 > height - 6) {
+                    continuation.push({ label: `第${i + 1}項 ${labels[j]}`, text: t });
+                    return '見續頁';
+                }
+                return t;
+            });
+            row(safe, yy, false, height);
+        };
         if (expense) {
             row(labels, y, true);
             y += 24;
-            for (let i = 0; i < 4; i++) {
-                const it = items[i];
-                const vals = it ? [it.item_name, it.quantity, it.unit, fmt(it.unit_price), fmt(it.amount), it.notes] : ['', '', '', '', '', ''];
-                const safe = vals.map((v, j) => { const t = checked(v); if (wrap(t, 8, widths[j] - 10).length * 8 * 1.3 > 18) {
-                    continuation.push({ label: `第${i + 1}項 ${labels[j]}`, text: t });
-                    return '見續頁';
-                } return t; });
-                row(safe, y, false);
-                y += 24;
+            for (let i = 0; i < firstCount; i++) {
+                itemRow(i, y, itemHeight);
+                y += itemHeight;
             }
-            cell(12, y, 455, 23, items.length > 4 ? '總金額（其餘明細見續頁）' : '總金額：', 11, false, 'right');
+            cell(12, y, 455, 23, items.length > firstCount ? '總金額（其餘明細見續頁）' : '總金額：', 11, false, 'right');
             cell(467, y, 116, 23, fmt(a.total_amount), 13, false, 'center', red);
             y += 29;
             cell(12, y, 571, 26, '出款公司付款方式說明及其他細項備註', 12);
@@ -703,8 +729,19 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
             }
         }
         await picture(a.applicant_signature_path, ax + 4, y + 28, sw[4] - 8, 50);
-        if (items.length > 4)
-            continuation.push({ label: '其餘請購明細', text: items.slice(4).map((it, i) => `${i + 5}. ${it.item_name}\n${it.quantity} ${str(it.unit)} × ${fmt(it.unit_price)} = ${fmt(it.amount)}\n備註：${str(it.notes)}`).join('\n\n') });
+        if (expense && items.length > firstCount) {
+            const perPage = Math.floor((H - 12 - 80 - 24) / 24);
+            for (let start = firstCount; start < items.length; start += perPage) {
+                const end = Math.min(start + perPage, items.length);
+                pg = doc.addPage([W, H]);
+                draw(12, 14, 571, 40, '請購明細（續）', 20);
+                draw(12, 55, 350, 20, a.application_no, 9, 'left');
+                draw(362, 55, 221, 20, `第 ${start + 1} 至 ${end} 項，共 ${items.length} 項`, 10, 'right');
+                row(labels, 80, true);
+                for (let i = start; i < end; i++)
+                    itemRow(i, 104 + (i - start) * 24, 24);
+            }
+        }
         for (const block of continuation) {
             const lines = wrap(checked(block.text), 12, 550);
             for (let k = 0; k < lines.length; k += 43) {
@@ -741,7 +778,7 @@ async function renderBrowserPdf(s, load, stage=()=>{}) {
                 throw Error('PDF 最多100頁');
         }
         doc.setTitle(kind + '申請表 ' + displayName);
-        doc.setCreator('GK Approval System V1.1 (Build 1.1.9.4)');
+        doc.setCreator('GK Approval System V1.1 (Build 1.1.9.5)');
         stage("壓縮字型及輸出 PDF…");
         await new Promise(resolve=>setTimeout(resolve,0));
         const bytes = await doc.save();
